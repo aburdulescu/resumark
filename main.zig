@@ -10,7 +10,7 @@ const c = @cImport({
 
 const usage =
     \\Usage: resumark MARKDOWN_FILE PDF_FILE
-    \\Version: 0.1
+    \\Version: 0.2
     \\
 ;
 
