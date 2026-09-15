@@ -14,12 +14,10 @@ const usage =
     \\
 ;
 
-pub fn main() !void {
-    var arena_instance = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena_instance.deinit();
-    const arena = arena_instance.allocator();
+pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
 
-    const all_args = try std.process.argsAlloc(arena);
+    const all_args = try init.minimal.args.toSlice(arena);
     const args = all_args[1..];
 
     if (args.len != 2) {
@@ -31,7 +29,7 @@ pub fn main() !void {
     const pdf_file = args[1];
 
     const MB = 1024 * 1024;
-    const markdown = try std.fs.cwd().readFileAlloc(arena, markdown_file, 1 * MB);
+    const markdown = try std.Io.Dir.cwd().readFileAlloc(init.io, markdown_file, arena, .limited(1 * MB));
 
     try markdown_to_pdf(markdown, pdf_file);
 }

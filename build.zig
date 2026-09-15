@@ -3,7 +3,7 @@ const builtin = @import("builtin");
 
 pub fn build(b: *std.Build) void {
     comptime {
-        const needed = "0.15.2";
+        const needed = "0.16.0";
         const current = builtin.zig_version;
         const needed_vers = std.SemanticVersion.parse(needed) catch unreachable;
         if (current.order(needed_vers) != .eq) {
@@ -30,18 +30,14 @@ pub fn build(b: *std.Build) void {
     for (targets) |query| {
         const target = b.resolveTargetQuery(query);
 
-        const cmark = b.addLibrary(.{
-            .name = "cmark",
-            .linkage = .static,
-            .root_module = b.createModule(.{
+        const cmark_mod = b.createModule(.{
                 .target = target,
                 .optimize = optimize,
                 .link_libc = true,
                 .single_threaded = true,
-            }),
         });
-        cmark.addIncludePath(b.path("deps/cmark"));
-        cmark.addCSourceFiles(.{
+        cmark_mod.addIncludePath(b.path("deps/cmark"));
+        cmark_mod.addCSourceFiles(.{
             .files = &.{
                 "deps/cmark/blocks.c",
                 "deps/cmark/buffer.c",
@@ -67,19 +63,20 @@ pub fn build(b: *std.Build) void {
                 "-Wall", "-Wextra", "-Werror",
             },
         });
-
-        const libharu = b.addLibrary(.{
-            .name = "libharu",
+        const cmark = b.addLibrary(.{
+            .name = "cmark",
             .linkage = .static,
-            .root_module = b.createModule(.{
-                .target = target,
-                .optimize = optimize,
-                .link_libc = true,
-                .single_threaded = true,
-            }),
+            .root_module = cmark_mod,
         });
-        libharu.addIncludePath(b.path("deps/libharu/include"));
-        libharu.addCSourceFiles(.{
+
+        const libharu_mod = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .single_threaded = true,
+        });
+        libharu_mod.addIncludePath(b.path("deps/libharu/include"));
+        libharu_mod.addCSourceFiles(.{
             .files = &.{
                 "deps/libharu/src/hpdf_3dmeasure.c",
                 "deps/libharu/src/hpdf_annotation.c",
@@ -145,27 +142,33 @@ pub fn build(b: *std.Build) void {
                 "-Wall", "-Wextra",
             },
         });
+        const libharu = b.addLibrary(.{
+            .name = "libharu",
+            .linkage = .static,
+            .root_module = libharu_mod,
+        });
 
         const t = target.result;
 
+        const exe_mod = b.createModule(.{
+            .root_source_file = b.path("main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .strip = strip,
+            .link_libc = true,
+            .single_threaded = true,
+        });
+        exe_mod.addIncludePath(b.path("deps/cmark"));
+        exe_mod.addIncludePath(b.path("deps/libharu/include"));
+        exe_mod.linkLibrary(cmark);
+        exe_mod.linkLibrary(libharu);
         const exe = b.addExecutable(.{
             .name = b.fmt("resumark-{s}-{s}", .{
                 @tagName(t.os.tag),
                 @tagName(t.cpu.arch),
             }),
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("main.zig"),
-                .target = target,
-                .optimize = optimize,
-                .strip = strip,
-                .link_libc = true,
-                .single_threaded = true,
-            }),
+            .root_module = exe_mod,
         });
-        exe.addIncludePath(b.path("deps/cmark"));
-        exe.addIncludePath(b.path("deps/libharu/include"));
-        exe.linkLibrary(cmark);
-        exe.linkLibrary(libharu);
         b.installArtifact(exe);
     }
 }
