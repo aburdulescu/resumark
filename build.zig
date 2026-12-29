@@ -30,15 +30,21 @@ pub fn build(b: *std.Build) void {
     for (targets) |query| {
         const target = b.resolveTargetQuery(query);
 
+        const cmark_c = b.addTranslateC(.{
+            .root_source_file = b.path("deps/cmark/cmark.h"),
+            .target = target,
+            .optimize = optimize,
+        });
+        cmark_c.addIncludePath(b.path("deps/cmark"));
+
         const cmark = b.addLibrary(.{
             .name = "cmark",
-            .linkage = .static,
             .root_module = b.createModule(.{
                 .target = target,
                 .optimize = optimize,
                 .link_libc = true,
                 .single_threaded = true,
-            }),
+            })
         });
         cmark.root_module.addIncludePath(b.path("deps/cmark"));
         cmark.root_module.addCSourceFiles(.{
@@ -67,6 +73,14 @@ pub fn build(b: *std.Build) void {
                 "-Wall", "-Wextra", "-Werror",
             },
         });
+
+
+        const haru_c = b.addTranslateC(.{
+            .root_source_file = b.path("deps/libharu/include/hpdf.h"),
+            .target = target,
+            .optimize = optimize,
+        });
+        haru_c.addIncludePath(b.path("deps/libharu/include"));
 
         const haru = b.addLibrary(.{
             .name = "haru",
@@ -163,20 +177,7 @@ pub fn build(b: *std.Build) void {
             }),
         });
 
-        const cmark_c = b.addTranslateC(.{
-            .root_source_file = b.path("deps/cmark/cmark.h"),
-            .target = target,
-            .optimize = optimize,
-        });
-        cmark_c.addIncludePath(b.path("deps/cmark"));
         exe.root_module.addImport("cmark", cmark_c.createModule());
-
-        const haru_c = b.addTranslateC(.{
-            .root_source_file = b.path("deps/libharu/include/hpdf.h"),
-            .target = target,
-            .optimize = optimize,
-        });
-        haru_c.addIncludePath(b.path("deps/libharu/include"));
         exe.root_module.addImport("haru", haru_c.createModule());
 
         exe.root_module.linkLibrary(cmark);
