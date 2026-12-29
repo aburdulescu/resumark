@@ -1,16 +1,8 @@
-// TODO: error if line needs wrapping
-// TODO: error if document is bigger than 1 page -> cv must be short
-// TODO: error if md contains unexpected nodes
-
 const std = @import("std");
 const cmark = @import("cmark");
 const haru = @import("haru");
 
-const usage =
-    \\Usage: resumark MARKDOWN_FILE PDF_FILE
-    \\Version: 0.2
-    \\
-;
+const usage = "Usage: resumark MARKDOWN_FILE PDF_FILE";
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
