@@ -3,7 +3,7 @@ const builtin = @import("builtin");
 
 pub fn build(b: *std.Build) void {
     comptime {
-        const needed = "0.15.2";
+        const needed = "0.17.0";
         const current = builtin.zig_version;
         const needed_vers = std.SemanticVersion.parse(needed) catch unreachable;
         if (current.order(needed_vers) != .eq) {
@@ -40,8 +40,8 @@ pub fn build(b: *std.Build) void {
                 .single_threaded = true,
             }),
         });
-        cmark.addIncludePath(b.path("deps/cmark"));
-        cmark.addCSourceFiles(.{
+        cmark.root_module.addIncludePath(b.path("deps/cmark"));
+        cmark.root_module.addCSourceFiles(.{
             .files = &.{
                 "deps/cmark/blocks.c",
                 "deps/cmark/buffer.c",
@@ -68,8 +68,8 @@ pub fn build(b: *std.Build) void {
             },
         });
 
-        const libharu = b.addLibrary(.{
-            .name = "libharu",
+        const haru = b.addLibrary(.{
+            .name = "haru",
             .linkage = .static,
             .root_module = b.createModule(.{
                 .target = target,
@@ -78,8 +78,8 @@ pub fn build(b: *std.Build) void {
                 .single_threaded = true,
             }),
         });
-        libharu.addIncludePath(b.path("deps/libharu/include"));
-        libharu.addCSourceFiles(.{
+        haru.root_module.addIncludePath(b.path("deps/libharu/include"));
+        haru.root_module.addCSourceFiles(.{
             .files = &.{
                 "deps/libharu/src/hpdf_3dmeasure.c",
                 "deps/libharu/src/hpdf_annotation.c",
@@ -162,10 +162,26 @@ pub fn build(b: *std.Build) void {
                 .single_threaded = true,
             }),
         });
-        exe.addIncludePath(b.path("deps/cmark"));
-        exe.addIncludePath(b.path("deps/libharu/include"));
-        exe.linkLibrary(cmark);
-        exe.linkLibrary(libharu);
+
+        const cmark_c = b.addTranslateC(.{
+            .root_source_file = b.path("deps/cmark/cmark.h"),
+            .target = target,
+            .optimize = optimize,
+        });
+        cmark_c.addIncludePath(b.path("deps/cmark"));
+        exe.root_module.addImport("cmark", cmark_c.createModule());
+
+        const haru_c = b.addTranslateC(.{
+            .root_source_file = b.path("deps/libharu/include/hpdf.h"),
+            .target = target,
+            .optimize = optimize,
+        });
+        haru_c.addIncludePath(b.path("deps/libharu/include"));
+        exe.root_module.addImport("haru", haru_c.createModule());
+
+        exe.root_module.linkLibrary(cmark);
+        exe.root_module.linkLibrary(haru);
+
         b.installArtifact(exe);
     }
 }
